@@ -1,50 +1,46 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
-import { generateGraphQLFilter, MeetingsHelper, BatchProcessResult } from './helper.js';
+import axios, { type AxiosInstance, type AxiosResponse } from 'axios';
+// oxlint-disable-next-line import/no-cycle -- Both exported classes call each other without module-time evaluation.
+import { generateGraphQLFilter, MeetingsHelper, type BatchProcessResult } from './helper.js';
 import {
   DEFAULT_MAX_RETRIES,
   DEFAULT_MAX_RETRY_WAIT_MS,
-  FirefliesRateLimitError,
-  RateLimitRetryOptions,
-  RateLimitState,
   findTooManyRequestsError,
+  FirefliesRateLimitError,
   mergeRateLimitState,
   parseRateLimitHeaders,
   resolveRetryDelayMs,
-  sleep
+  sleep,
+  type RateLimitRetryOptions,
+  type RateLimitState,
 } from './rate-limit';
-import {
-  FirefliesConfig,
-  AIAppOutput,
-  AIAppsQueryParams,
-  UserData,
-  TranscriptData,
-  TranscriptsQueryParams,
-  BiteData,
-  BitesQueryParams,
-  UserRole,
-  SetUserRoleResponse,
-  DeleteTranscriptResponse,
-  AudioUploadInput,
-  AudioUploadResponse,
-  CreateBiteInput,
-  CreateBiteResponse,
-  AddToLiveMeetingInput,
-  AddToLiveMeetingResponse,
+import type {
   ActiveMeeting,
   ActiveMeetingsQueryParams,
+  AddToLiveMeetingInput,
+  AddToLiveMeetingResponse,
+  AIAppOutput,
+  AIAppsQueryParams,
   AnalyticsData,
   AnalyticsQueryParams,
   AskFredResponse,
   AskFredThread,
   AskFredThreadSummary,
+  AudioUploadInput,
+  AudioUploadResponse,
   AuditEventsPage,
   AuditEventsQueryParams,
+  BiteData,
+  BitesQueryParams,
   Channel,
   ConfirmUploadResponse,
   Contact,
   ContinueAskFredThreadInput,
   CreateAskFredThreadInput,
+  CreateBiteInput,
+  CreateBiteResponse,
   CreateUploadUrlInput,
+  DeleteTranscriptResponse,
+  FirefliesConfig,
   LiveActionItem,
   LiveActionResult,
   LivePromptInput,
@@ -52,16 +48,21 @@ import {
   RevokeSharedMeetingAccessResponse,
   RuleExecutionsByMeetingPage,
   RuleExecutionsQueryParams,
+  SetUserRoleResponse,
   ShareMeetingInput,
   ShareMeetingResponse,
+  TranscriptData,
+  TranscriptsQueryParams,
   UpdateMeetingChannelInput,
   UpdateMeetingPrivacyInput,
   UpdateMeetingStateInput,
   UpdateMeetingStateResult,
   UpdateMeetingTitleInput,
   UploadUrlResponse,
+  UserData,
   UserGroup,
-  UserGroupMembershipInput
+  UserGroupMembershipInput,
+  UserRole,
 } from './types';
 
 /** The fields to select: the caller's, or a sensible default when none are given. */
@@ -71,25 +72,50 @@ function selection(fields: string[] | undefined, defaults: string[]): string {
 
 const DEFAULT_FIELDS = {
   transcript: ['id', 'title', 'privacy'],
-  activeMeeting: ['id', 'title', 'organizer_email', 'meeting_link', 'start_time', 'end_time', 'privacy', 'state'],
-  channel: ['id', 'title', 'is_private', 'created_by', 'created_at', 'updated_at', 'members { user_id email name }'],
+  activeMeeting: [
+    'id',
+    'title',
+    'organizer_email',
+    'meeting_link',
+    'start_time',
+    'end_time',
+    'privacy',
+    'state',
+  ],
+  channel: [
+    'id',
+    'title',
+    'is_private',
+    'created_by',
+    'created_at',
+    'updated_at',
+    'members { user_id email name }',
+  ],
   contact: ['email', 'name', 'picture', 'last_meeting_date'],
   userGroup: ['id', 'name', 'handle', 'members { user_id first_name last_name email }'],
   askFredThreadSummary: ['id', 'title', 'transcript_id', 'user_id', 'created_at'],
-  askFredMessage: ['id', 'thread_id', 'query', 'answer', 'suggested_queries', 'status', 'created_at'],
+  askFredMessage: [
+    'id',
+    'thread_id',
+    'query',
+    'answer',
+    'suggested_queries',
+    'status',
+    'created_at',
+  ],
   analytics: [
-    'team { meeting { count duration average_count average_duration } conversation { total_meetings_count teammates_count average_talk_listen_ratio } }'
+    'team { meeting { count duration average_count average_duration } conversation { total_meetings_count teammates_count average_talk_listen_ratio } }',
   ],
   auditEvents: [
     'events { id time category action severity status message actor { user_id email full_name ip_address } resource { type id } metadata }',
     'has_more',
-    'next_cursor'
+    'next_cursor',
   ],
   ruleExecutions: [
     'meetings { meeting_id meeting { id title organizer_email } executions { extension_id extension_title stopped_at user_name share { group_ids } channel { channel_id } meeting_privacy { privacy } } }',
     'has_more',
-    'next_cursor'
-  ]
+    'next_cursor',
+  ],
 };
 
 export interface AIFilter {
@@ -178,9 +204,9 @@ export interface BiteUser {
   id: string;
 }
 
-interface GraphQLResponseBody<T> {
-  data?: T;
-  errors?: Array<{ message?: string; code?: string; extensions?: Record<string, any> }>;
+interface GraphQLResponseBody<Result> {
+  data?: Result;
+  errors?: { message?: string; code?: string; extensions?: Record<string, unknown> }[];
   message?: string;
 }
 
@@ -193,7 +219,9 @@ interface RateLimitedAttempt {
 export class FirefliesSDK {
   private client: AxiosInstance;
   private static DEFAULT_BASE_URL = 'https://api.fireflies.ai/graphql';
-  private readonly retryOptions: Required<Pick<RateLimitRetryOptions, 'maxRetries' | 'maxRetryWaitMs'>> &
+  private readonly retryOptions: Required<
+    Pick<RateLimitRetryOptions, 'maxRetries' | 'maxRetryWaitMs'>
+  > &
     Pick<RateLimitRetryOptions, 'onRateLimited'>;
   private lastRateLimit: RateLimitState | null = null;
 
@@ -202,13 +230,13 @@ export class FirefliesSDK {
       baseURL: config.baseURL || FirefliesSDK.DEFAULT_BASE_URL,
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${config.apiKey}`
-      }
+        Authorization: `Bearer ${config.apiKey}`,
+      },
     });
     this.retryOptions = {
       maxRetries: Math.max(0, config.rateLimit?.maxRetries ?? DEFAULT_MAX_RETRIES),
       maxRetryWaitMs: Math.max(0, config.rateLimit?.maxRetryWaitMs ?? DEFAULT_MAX_RETRY_WAIT_MS),
-      onRateLimited: config.rateLimit?.onRateLimited
+      onRateLimited: config.rateLimit?.onRateLimited,
     };
   }
 
@@ -240,14 +268,18 @@ export class FirefliesSDK {
     return parsed;
   }
 
-  private async executeGraphQL<T>(query: string, variables: Record<string, any> = {}): Promise<T> {
+  private async executeGraphQL<Result>(query: string, variables: object = {}): Promise<Result> {
     const { maxRetries, maxRetryWaitMs, onRateLimited } = this.retryOptions;
 
     for (let attempt = 1; ; attempt++) {
       let rateLimited: RateLimitedAttempt | null = null;
 
       try {
-        const response: AxiosResponse<GraphQLResponseBody<T>> = await this.client.post('', { query, variables });
+        const response: AxiosResponse<GraphQLResponseBody<Result> | undefined> =
+          await this.client.post('', {
+            query,
+            variables,
+          });
         const state = this.recordRateLimit(response.headers);
         const body = response.data;
         const tooMany = findTooManyRequestsError(body?.errors);
@@ -256,22 +288,25 @@ export class FirefliesSDK {
           // The API can also report a rejection as a GraphQL error on a 200.
           rateLimited = { state, error: tooMany, message: tooMany.message };
         } else {
-          if ((body?.data === undefined || body?.data === null) && body?.errors?.length) {
-            throw new Error(`Fireflies API Error: ${body.errors[0]?.message || 'Unknown GraphQL error'}`);
+          if (body && (body.data === undefined || body.data === null) && body.errors?.length) {
+            throw new Error(
+              `Fireflies API Error: ${body.errors[0]?.message || 'Unknown GraphQL error'}`,
+            );
           }
           // GraphQL responses always have a data property containing the actual response
-          return body.data as T;
+          return (body as GraphQLResponseBody<Result>).data as Result;
         }
       } catch (error) {
         if (!axios.isAxiosError(error)) throw error;
 
         const state = error.response ? this.recordRateLimit(error.response.headers) : null;
-        const body = error.response?.data as GraphQLResponseBody<T> | undefined;
+        const body = error.response?.data as GraphQLResponseBody<Result> | undefined;
         const tooMany = findTooManyRequestsError(body?.errors);
         if (error.response?.status === 429 || tooMany) {
           rateLimited = { state, error: tooMany, message: tooMany?.message ?? body?.message };
         } else {
-          console.log(error.response?.data)
+          // oxlint-disable-next-line no-console -- Preserve the SDK's existing error logging method.
+          console.log(error.response?.data);
           throw new Error(`Fireflies API Error: ${error.response?.data?.message || error.message}`);
         }
       }
@@ -283,7 +318,7 @@ export class FirefliesSDK {
           retryAfterMs: waitMs,
           rateLimit: rateLimited.state,
           attempts: attempt,
-          serverMessage: rateLimited.message
+          serverMessage: rateLimited.message,
         });
       }
       onRateLimited?.({ attempt, waitMs, rateLimit: rateLimited.state });
@@ -333,7 +368,7 @@ export class FirefliesSDK {
   }
 
   async getCurrentUser(filter: string[] = []): Promise<UserData> {
-    return this.getUser('', filter);
+    return await this.getUser('', filter);
   }
 
   async getTranscript(transcriptId: string, filter: string[] = []): Promise<TranscriptData> {
@@ -345,11 +380,16 @@ export class FirefliesSDK {
       }
     `;
 
-    const response = await this.executeGraphQL<{ transcript: TranscriptData }>(query, { transcriptId });
+    const response = await this.executeGraphQL<{ transcript: TranscriptData }>(query, {
+      transcriptId,
+    });
     return response.transcript;
   }
 
-  async getTranscripts(params: TranscriptsQueryParams = {}, filter: string[] = []): Promise<TranscriptData[]> {
+  async getTranscripts(
+    params: TranscriptsQueryParams = {},
+    filter: string[] = [],
+  ): Promise<TranscriptData[]> {
     const query = `
       query Transcripts(
         $title: String
@@ -408,7 +448,7 @@ export class FirefliesSDK {
       participants: params.participants,
       channelId: params.channel_id,
       userId: params.user_id,
-      mine: params.mine
+      mine: params.mine,
     });
     return response.transcripts;
   }
@@ -451,7 +491,7 @@ export class FirefliesSDK {
 
     const response = await this.executeGraphQL<{ setUserRole: SetUserRoleResponse }>(query, {
       userId,
-      role
+      role,
     });
     return response.setUserRole;
   }
@@ -468,7 +508,10 @@ export class FirefliesSDK {
       }
     `;
 
-    const response = await this.executeGraphQL<{ deleteTranscript: DeleteTranscriptResponse }>(query, { transcriptId });
+    const response = await this.executeGraphQL<{ deleteTranscript: DeleteTranscriptResponse }>(
+      query,
+      { transcriptId },
+    );
     return response.deleteTranscript;
   }
 
@@ -483,7 +526,9 @@ export class FirefliesSDK {
       }
     `;
 
-    const response = await this.executeGraphQL<{ uploadAudio: AudioUploadResponse }>(query, { input });
+    const response = await this.executeGraphQL<{ uploadAudio: AudioUploadResponse }>(query, {
+      input,
+    });
     return response.uploadAudio;
   }
 
@@ -541,7 +586,10 @@ export class FirefliesSDK {
       }
     `;
 
-    const response = await this.executeGraphQL<{ addToLiveMeeting: AddToLiveMeetingResponse }>(query, input);
+    const response = await this.executeGraphQL<{ addToLiveMeeting: AddToLiveMeetingResponse }>(
+      query,
+      input,
+    );
     return response.addToLiveMeeting;
   }
 
@@ -550,7 +598,10 @@ export class FirefliesSDK {
   // ---------------------------------------------------------------------------
 
   /** Meetings the notetaker is in right now. https://docs.fireflies.ai/graphql-api/query/active-meetings */
-  async getActiveMeetings(params: ActiveMeetingsQueryParams = {}, filter: string[] = []): Promise<ActiveMeeting[]> {
+  async getActiveMeetings(
+    params: ActiveMeetingsQueryParams = {},
+    filter: string[] = [],
+  ): Promise<ActiveMeeting[]> {
     const query = `
       query ActiveMeetings($input: GetActiveMeetingsInput) {
         active_meetings(input: $input) {
@@ -558,12 +609,17 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ active_meetings: ActiveMeeting[] }>(query, { input: params });
+    const response = await this.executeGraphQL<{ active_meetings: ActiveMeeting[] }>(query, {
+      input: params,
+    });
     return response.active_meetings;
   }
 
   /** https://docs.fireflies.ai/graphql-api/mutation/update-meeting-title */
-  async updateMeetingTitle(input: UpdateMeetingTitleInput, filter: string[] = []): Promise<TranscriptData> {
+  async updateMeetingTitle(
+    input: UpdateMeetingTitleInput,
+    filter: string[] = [],
+  ): Promise<TranscriptData> {
     const query = `
       mutation UpdateMeetingTitle($input: UpdateMeetingTitleInput!) {
         updateMeetingTitle(input: $input) {
@@ -571,12 +627,17 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ updateMeetingTitle: TranscriptData }>(query, { input });
+    const response = await this.executeGraphQL<{ updateMeetingTitle: TranscriptData }>(query, {
+      input,
+    });
     return response.updateMeetingTitle;
   }
 
   /** https://docs.fireflies.ai/graphql-api/mutation/update-meeting-privacy */
-  async updateMeetingPrivacy(input: UpdateMeetingPrivacyInput, filter: string[] = []): Promise<TranscriptData> {
+  async updateMeetingPrivacy(
+    input: UpdateMeetingPrivacyInput,
+    filter: string[] = [],
+  ): Promise<TranscriptData> {
     const query = `
       mutation UpdateMeetingPrivacy($input: UpdateMeetingPrivacyInput!) {
         updateMeetingPrivacy(input: $input) {
@@ -584,12 +645,17 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ updateMeetingPrivacy: TranscriptData }>(query, { input });
+    const response = await this.executeGraphQL<{ updateMeetingPrivacy: TranscriptData }>(query, {
+      input,
+    });
     return response.updateMeetingPrivacy;
   }
 
   /** Move up to 5 transcripts into a channel. https://docs.fireflies.ai/graphql-api/mutation/update-meeting-channel */
-  async updateMeetingChannel(input: UpdateMeetingChannelInput, filter: string[] = []): Promise<TranscriptData[]> {
+  async updateMeetingChannel(
+    input: UpdateMeetingChannelInput,
+    filter: string[] = [],
+  ): Promise<TranscriptData[]> {
     const query = `
       mutation UpdateMeetingChannel($input: UpdateMeetingChannelInput!) {
         updateMeetingChannel(input: $input) {
@@ -597,7 +663,9 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ updateMeetingChannel: TranscriptData[] }>(query, { input });
+    const response = await this.executeGraphQL<{ updateMeetingChannel: TranscriptData[] }>(query, {
+      input,
+    });
     return response.updateMeetingChannel;
   }
 
@@ -611,12 +679,16 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ shareMeeting: ShareMeetingResponse }>(query, { input });
+    const response = await this.executeGraphQL<{ shareMeeting: ShareMeetingResponse }>(query, {
+      input,
+    });
     return response.shareMeeting;
   }
 
   /** https://docs.fireflies.ai/graphql-api/mutation/revoke-shared-meeting-access */
-  async revokeSharedMeetingAccess(input: RevokeSharedMeetingAccessInput): Promise<RevokeSharedMeetingAccessResponse> {
+  async revokeSharedMeetingAccess(
+    input: RevokeSharedMeetingAccessInput,
+  ): Promise<RevokeSharedMeetingAccessResponse> {
     const query = `
       mutation RevokeSharedMeetingAccess($input: RevokeSharedMeetingAccessInput!) {
         revokeSharedMeetingAccess(input: $input) {
@@ -625,8 +697,10 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ revokeSharedMeetingAccess: RevokeSharedMeetingAccessResponse }>(query, {
-      input
+    const response = await this.executeGraphQL<{
+      revokeSharedMeetingAccess: RevokeSharedMeetingAccessResponse;
+    }>(query, {
+      input,
     });
     return response.revokeSharedMeetingAccess;
   }
@@ -650,7 +724,9 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ createUploadUrl: UploadUrlResponse }>(query, { input });
+    const response = await this.executeGraphQL<{ createUploadUrl: UploadUrlResponse }>(query, {
+      input,
+    });
     return response.createUploadUrl;
   }
 
@@ -666,7 +742,7 @@ export class FirefliesSDK {
       }
     `;
     const response = await this.executeGraphQL<{ confirmUpload: ConfirmUploadResponse }>(query, {
-      input: { meeting_id: meetingId }
+      input: { meeting_id: meetingId },
     });
     return response.confirmUpload;
   }
@@ -685,7 +761,10 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ updateMeetingState: UpdateMeetingStateResult }>(query, { input });
+    const response = await this.executeGraphQL<{ updateMeetingState: UpdateMeetingStateResult }>(
+      query,
+      { input },
+    );
     return response.updateMeetingState;
   }
 
@@ -698,7 +777,9 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ createLiveActionItem: LiveActionResult }>(query, { input });
+    const response = await this.executeGraphQL<{ createLiveActionItem: LiveActionResult }>(query, {
+      input,
+    });
     return response.createLiveActionItem;
   }
 
@@ -711,7 +792,9 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ createLiveSoundbite: LiveActionResult }>(query, { input });
+    const response = await this.executeGraphQL<{ createLiveSoundbite: LiveActionResult }>(query, {
+      input,
+    });
     return response.createLiveSoundbite;
   }
 
@@ -725,7 +808,9 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ live_action_items: LiveActionItem[] }>(query, { meeting_id: meetingId });
+    const response = await this.executeGraphQL<{ live_action_items: LiveActionItem[] }>(query, {
+      meeting_id: meetingId,
+    });
     return response.live_action_items;
   }
 
@@ -734,7 +819,10 @@ export class FirefliesSDK {
   // ---------------------------------------------------------------------------
 
   /** Ask a question about one meeting or across meetings. https://docs.fireflies.ai/graphql-api/mutation/create-askfred-thread */
-  async createAskFredThread(input: CreateAskFredThreadInput, filter: string[] = []): Promise<AskFredResponse> {
+  async createAskFredThread(
+    input: CreateAskFredThreadInput,
+    filter: string[] = [],
+  ): Promise<AskFredResponse> {
     const query = `
       mutation CreateAskFredThread($input: CreateAskFredThreadInput!) {
         createAskFredThread(input: $input) {
@@ -744,12 +832,17 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ createAskFredThread: AskFredResponse }>(query, { input });
+    const response = await this.executeGraphQL<{ createAskFredThread: AskFredResponse }>(query, {
+      input,
+    });
     return response.createAskFredThread;
   }
 
   /** Ask a follow-up in an existing thread. https://docs.fireflies.ai/graphql-api/mutation/continue-askfred-thread */
-  async continueAskFredThread(input: ContinueAskFredThreadInput, filter: string[] = []): Promise<AskFredResponse> {
+  async continueAskFredThread(
+    input: ContinueAskFredThreadInput,
+    filter: string[] = [],
+  ): Promise<AskFredResponse> {
     const query = `
       mutation ContinueAskFredThread($input: ContinueAskFredThreadInput!) {
         continueAskFredThread(input: $input) {
@@ -759,12 +852,17 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ continueAskFredThread: AskFredResponse }>(query, { input });
+    const response = await this.executeGraphQL<{ continueAskFredThread: AskFredResponse }>(query, {
+      input,
+    });
     return response.continueAskFredThread;
   }
 
   /** https://docs.fireflies.ai/graphql-api/query/askfred-threads */
-  async getAskFredThreads(params: { transcript_id?: string } = {}, filter: string[] = []): Promise<AskFredThreadSummary[]> {
+  async getAskFredThreads(
+    params: { transcript_id?: string } = {},
+    filter: string[] = [],
+  ): Promise<AskFredThreadSummary[]> {
     const query = `
       query AskFredThreads($transcript_id: String) {
         askfred_threads(transcript_id: $transcript_id) {
@@ -772,7 +870,10 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ askfred_threads: AskFredThreadSummary[] }>(query, params);
+    const response = await this.executeGraphQL<{ askfred_threads: AskFredThreadSummary[] }>(
+      query,
+      params,
+    );
     return response.askfred_threads;
   }
 
@@ -783,17 +884,22 @@ export class FirefliesSDK {
         askfred_thread(id: $id) {
           ${selection(filter, [
             ...DEFAULT_FIELDS.askFredThreadSummary,
-            `messages { ${DEFAULT_FIELDS.askFredMessage.join(' ')} updated_at }`
+            `messages { ${DEFAULT_FIELDS.askFredMessage.join(' ')} updated_at }`,
           ])}
         }
       }
     `;
-    const response = await this.executeGraphQL<{ askfred_thread: AskFredThread }>(query, { id: threadId });
+    const response = await this.executeGraphQL<{ askfred_thread: AskFredThread }>(query, {
+      id: threadId,
+    });
     return response.askfred_thread;
   }
 
   /** https://docs.fireflies.ai/graphql-api/mutation/delete-askfred-thread */
-  async deleteAskFredThread(threadId: string, filter: string[] = []): Promise<AskFredThreadSummary> {
+  async deleteAskFredThread(
+    threadId: string,
+    filter: string[] = [],
+  ): Promise<AskFredThreadSummary> {
     const query = `
       mutation DeleteAskFredThread($id: String!) {
         deleteAskFredThread(id: $id) {
@@ -801,7 +907,10 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ deleteAskFredThread: AskFredThreadSummary }>(query, { id: threadId });
+    const response = await this.executeGraphQL<{ deleteAskFredThread: AskFredThreadSummary }>(
+      query,
+      { id: threadId },
+    );
     return response.deleteAskFredThread;
   }
 
@@ -849,7 +958,10 @@ export class FirefliesSDK {
   }
 
   /** https://docs.fireflies.ai/graphql-api/query/user-groups */
-  async getUserGroups(params: { mine?: boolean } = {}, filter: string[] = []): Promise<UserGroup[]> {
+  async getUserGroups(
+    params: { mine?: boolean } = {},
+    filter: string[] = [],
+  ): Promise<UserGroup[]> {
     const query = `
       query UserGroups($mine: Boolean) {
         user_groups(mine: $mine) {
@@ -862,7 +974,10 @@ export class FirefliesSDK {
   }
 
   /** https://docs.fireflies.ai/graphql-api/mutation/add-user-to-user-group */
-  async addUserToUserGroup(input: UserGroupMembershipInput, filter: string[] = []): Promise<UserGroup> {
+  async addUserToUserGroup(
+    input: UserGroupMembershipInput,
+    filter: string[] = [],
+  ): Promise<UserGroup> {
     const query = `
       mutation AddUserToUserGroup($group_id: String!, $user_email: String!) {
         addUserToUserGroup(group_id: $group_id, user_email: $user_email) {
@@ -870,12 +985,17 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ addUserToUserGroup: UserGroup }>(query, { ...input });
+    const response = await this.executeGraphQL<{ addUserToUserGroup: UserGroup }>(query, {
+      ...input,
+    });
     return response.addUserToUserGroup;
   }
 
   /** https://docs.fireflies.ai/graphql-api/mutation/remove-user-from-user-group */
-  async removeUserFromUserGroup(input: UserGroupMembershipInput, filter: string[] = []): Promise<UserGroup> {
+  async removeUserFromUserGroup(
+    input: UserGroupMembershipInput,
+    filter: string[] = [],
+  ): Promise<UserGroup> {
     const query = `
       mutation RemoveUserFromUserGroup($group_id: String!, $user_email: String!) {
         removeUserFromUserGroup(group_id: $group_id, user_email: $user_email) {
@@ -883,7 +1003,9 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ removeUserFromUserGroup: UserGroup }>(query, { ...input });
+    const response = await this.executeGraphQL<{ removeUserFromUserGroup: UserGroup }>(query, {
+      ...input,
+    });
     return response.removeUserFromUserGroup;
   }
 
@@ -895,7 +1017,10 @@ export class FirefliesSDK {
    * Team and per-user meeting analytics. Pass `filter` to choose the fields;
    * see https://docs.fireflies.ai/graphql-api/query/analytics for the full shape.
    */
-  async getAnalytics(params: AnalyticsQueryParams = {}, filter: string[] = []): Promise<AnalyticsData> {
+  async getAnalytics(
+    params: AnalyticsQueryParams = {},
+    filter: string[] = [],
+  ): Promise<AnalyticsData> {
     const query = `
       query Analytics($start_time: String, $end_time: String) {
         analytics(start_time: $start_time, end_time: $end_time) {
@@ -908,7 +1033,10 @@ export class FirefliesSDK {
   }
 
   /** One page of audit events; pass `next_cursor` back as `cursor`. https://docs.fireflies.ai/graphql-api/query/audit-events */
-  async getAuditEvents(params: AuditEventsQueryParams, filter: string[] = []): Promise<AuditEventsPage> {
+  async getAuditEvents(
+    params: AuditEventsQueryParams,
+    filter: string[] = [],
+  ): Promise<AuditEventsPage> {
     const query = `
       query AuditEvents($limit: Int, $cursor: String, $filters: AuditEventFiltersInput!) {
         auditEvents(limit: $limit, cursor: $cursor, filters: $filters) {
@@ -916,14 +1044,16 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ auditEvents: AuditEventsPage }>(query, { ...params });
+    const response = await this.executeGraphQL<{ auditEvents: AuditEventsPage }>(query, {
+      ...params,
+    });
     return response.auditEvents;
   }
 
   /** Rule (automation) executions grouped by meeting. https://docs.fireflies.ai/graphql-api/query/rule-executions-by-meeting */
   async getRuleExecutionsByMeeting(
     params: RuleExecutionsQueryParams = {},
-    filter: string[] = []
+    filter: string[] = [],
   ): Promise<RuleExecutionsByMeetingPage> {
     const query = `
       query RuleExecutionsByMeeting(
@@ -942,8 +1072,10 @@ export class FirefliesSDK {
         }
       }
     `;
-    const response = await this.executeGraphQL<{ rule_executions_by_meeting: RuleExecutionsByMeetingPage }>(query, {
-      ...params
+    const response = await this.executeGraphQL<{
+      rule_executions_by_meeting: RuleExecutionsByMeetingPage;
+    }>(query, {
+      ...params,
     });
     return response.rule_executions_by_meeting;
   }
@@ -959,11 +1091,9 @@ export class FirefliesSDK {
   static async getMeetingsForMultipleUsers(
     apiKeys: string[],
     filter: string[] = [],
-    outputType: 'console' | 'json' = 'console'
+    outputType: 'console' | 'json' = 'console',
   ): Promise<{ [key: string]: BatchProcessResult }> {
-    if (!apiKeys.length) {
-      throw new Error('Please provide at least one API key');
-    }
+    if (!apiKeys.length) throw new Error('Please provide at least one API key');
 
     // One client per API key, shared by the ID discovery and the detail
     // fetches, so the batch helper paces itself from the X-RateLimit-* headers
@@ -978,26 +1108,26 @@ export class FirefliesSDK {
     for (const apiKey of Object.keys(deduplicatedObj)) {
       const sdk = clients[apiKey];
       const label = `key #${apiKeys.indexOf(apiKey) + 1}`;
-      const tasks = deduplicatedObj[apiKey].map(item => async () => {
+      const tasks = deduplicatedObj[apiKey].map((item) => async () => {
         return { data: { transcript: await sdk.getTranscript(item, filter) } };
       });
 
       try {
-        const result = await MeetingsHelper.batchProcess(tasks, apiKey, { rateLimitSource: sdk, label });
+        const result = await MeetingsHelper.batchProcess(tasks, apiKey, {
+          rateLimitSource: sdk,
+          label,
+        });
         results[apiKey] = result;
 
         // Handle output
         await MeetingsHelper.handleOutput(result, apiKey, outputType);
       } catch (error) {
         if (error instanceof Error) {
-          console.error(
-            `An error occurred while fetching meetings for ${label}`,
-            error.message
-          );
+          console.error(`An error occurred while fetching meetings for ${label}`, error.message);
         }
         results[apiKey] = {
           meetings: [],
-          errors: [error instanceof Error ? error.message : 'Unknown error']
+          errors: [error instanceof Error ? error.message : 'Unknown error'],
         };
       }
     }
@@ -1033,13 +1163,13 @@ export class FirefliesSDK {
     `;
 
     const response = await this.executeGraphQL<{
-      transcripts: Array<{
+      transcripts: {
         participants: string[];
-        sentences: Array<{
+        sentences: {
           ai_filters: { question: string };
           speaker_name: string;
-        }>;
-      }>
+        }[];
+      }[];
     }>(query);
 
     const results = response.transcripts;
@@ -1047,49 +1177,36 @@ export class FirefliesSDK {
     // Find external participants by querying emails != companyEmailDomain
     const externalParticipants = [
       ...new Set(
-        results
-          .map(transcript =>
-            transcript.participants
-              .filter(participant => !participant.endsWith(companyEmailDomain))
-              .map(email => email.split('@')[0])
-          )
-          .flat()
-      )
+        results.flatMap((transcript) =>
+          transcript.participants
+            .filter((participant) => !participant.endsWith(companyEmailDomain))
+            .map((email) => email.split('@')[0]),
+        ),
+      ),
     ];
 
     // Find questions from external participants by comparing speaker_name to email
 
     const questionsFromExternalParticipants = results
-      .map(transcript =>
+      .flatMap((transcript) =>
         transcript.sentences
-          .filter(sentence => {
-            if (!sentence.speaker_name) {
-              return false;
-            }
-            const regexPattern = new RegExp(
-              '^' + sentence.speaker_name.split(' ')[0],
-              'i'
-            );
+          .filter((sentence) => {
+            if (!sentence.speaker_name) return false;
+            const regexPattern = new RegExp(`^${sentence.speaker_name.split(' ')[0]}`, 'i');
 
             return (
-              externalParticipants.some(participant =>
-                regexPattern.test(participant)
-              ) &&
+              externalParticipants.some((participant) => regexPattern.test(participant)) &&
               sentence.ai_filters.question &&
               sentence.speaker_name
             );
           })
-          .map(
-            sentence =>
-              `${sentence.speaker_name}: ${sentence.ai_filters.question}`
-          )
+          .map((sentence) => `${sentence.speaker_name}: ${sentence.ai_filters.question}`),
       )
-      .flat()
       .filter(Boolean);
 
     return {
       externalParticipants,
-      questions: questionsFromExternalParticipants
+      questions: questionsFromExternalParticipants,
     };
   }
 
@@ -1097,7 +1214,7 @@ export class FirefliesSDK {
    * Get video URLs from meetings/transcripts
    * @returns Promise<Array<{ id: string, title: string, video_url: string | null }>>
    */
-  async getMeetingVideos(): Promise<Array<{ id: string; title: string; video_url: string | null }>> {
+  async getMeetingVideos(): Promise<{ id: string; title: string; video_url: string | null }[]> {
     const query = `
       query Transcripts {
         transcripts {
@@ -1109,11 +1226,11 @@ export class FirefliesSDK {
     `;
 
     const response = await this.executeGraphQL<{
-      transcripts: Array<{
+      transcripts: {
         id: string;
         title: string;
         video_url: string | null;
-      }>;
+      }[];
     }>(query);
 
     return response.transcripts;
@@ -1157,4 +1274,4 @@ export class FirefliesSDK {
 }
 
 // Re-export types for convenience
-export * from './types'; 
+export * from './types';

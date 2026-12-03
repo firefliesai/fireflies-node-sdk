@@ -1,0 +1,10 @@
+{
+  "name": "fireflies-node-sdk-lint",
+  "private": true,
+  "devDependencies": {
+    "@firefliesai/shared-libs.oxlint-config": "0.0.12",
+    "oxlint": "1.96.0",
+    "typescript": "6.0.3"
+  },
+  "packageManager": "pnpm@12.23.0"
+}

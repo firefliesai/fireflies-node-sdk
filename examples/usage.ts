@@ -1,13 +1,13 @@
-import { FirefliesSDK, UserRole } from '../src/fireflies';
-import { TranscriptParams } from '../src/types';
+import { FirefliesSDK } from '../src/fireflies';
 import { FirefliesRateLimitError } from '../src/rate-limit';
+import { UserRole, type TranscriptParams } from '../src/types';
 
 class FirefliesUsageExamples {
   private fireflies: FirefliesSDK;
 
   constructor(apiKey: string) {
     this.fireflies = new FirefliesSDK({
-      apiKey
+      apiKey,
     });
   }
 
@@ -34,11 +34,11 @@ class FirefliesUsageExamples {
   async deleteTranscriptExample(transcriptId: string) {
     try {
       const deletedTranscript = await this.fireflies.deleteTranscript(transcriptId);
-      console.log('Successfully deleted transcript:', {
+      console.info('Successfully deleted transcript:', {
         title: deletedTranscript.title,
         date: new Date(deletedTranscript.date).toISOString(),
         duration: deletedTranscript.duration,
-        organizerEmail: deletedTranscript.organizer_email
+        organizerEmail: deletedTranscript.organizer_email,
       });
       return deletedTranscript;
     } catch (error) {
@@ -50,16 +50,16 @@ class FirefliesUsageExamples {
   async userRoleManagementExample(userId: string) {
     // Set a user's role to admin
     const updatedUser = await this.fireflies.setUserRole(userId, UserRole.ADMIN);
-    console.log('Updated user role:', {
+    console.info('Updated user role:', {
       name: updatedUser.name,
-      isAdmin: updatedUser.is_admin
+      isAdmin: updatedUser.is_admin,
     });
 
     // Set a user's role back to regular user
     const revertedUser = await this.fireflies.setUserRole(userId, UserRole.USER);
-    console.log('Reverted user role:', {
+    console.info('Reverted user role:', {
       name: revertedUser.name,
-      isAdmin: revertedUser.is_admin
+      isAdmin: revertedUser.is_admin,
     });
 
     return { updatedUser, revertedUser };
@@ -67,17 +67,20 @@ class FirefliesUsageExamples {
 
   async getBitesExamples() {
     // Get list of bites for the current user
-    const myBites = await this.fireflies.getBites({
-      mine: true,
-      limit: 10
-    }, ["id", "name", "status", "end_time", "start_time", "media_type", "created_at"]);
+    const myBites = await this.fireflies.getBites(
+      {
+        mine: true,
+        limit: 10,
+      },
+      ['id', 'name', 'status', 'end_time', 'start_time', 'media_type', 'created_at'],
+    );
     for (const bite of myBites) {
-      console.log('Bite:', {
+      console.info('Bite:', {
         name: bite.name,
         status: bite.status,
         duration: bite.end_time - bite.start_time,
         mediaType: bite.media_type,
-        createdAt: bite.created_at
+        createdAt: bite.created_at,
       });
     }
 
@@ -85,7 +88,7 @@ class FirefliesUsageExamples {
   }
 
   async getSpecificTranscriptBites(transcriptId: string) {
-    const filter = ["id", "name", "status", "end_time", "start_time", "media_type", "created_at"];
+    const filter = ['id', 'name', 'status', 'end_time', 'start_time', 'media_type', 'created_at'];
     const transcriptBites = await this.fireflies.getBite(transcriptId, filter);
     return transcriptBites;
   }
@@ -93,12 +96,15 @@ class FirefliesUsageExamples {
   async getTeamBites() {
     const teamBites = await this.fireflies.getBites({
       my_team: true,
-      limit: 10
+      limit: 10,
     });
-    console.log('Team bites:', teamBites.map(b => ({
-      name: b.name,
-      creator: b.user.name
-    })));
+    console.info(
+      'Team bites:',
+      teamBites.map((bite) => ({
+        name: bite.name,
+        creator: bite.user.name,
+      })),
+    );
     return teamBites;
   }
 
@@ -112,15 +118,15 @@ class FirefliesUsageExamples {
         {
           displayName: 'John Doe',
           email: 'john@example.com',
-          phoneNumber: '+1234567890'
+          phoneNumber: '+1234567890',
         },
         {
           displayName: 'Jane Smith',
-          email: 'jane@example.com'
-        }
+          email: 'jane@example.com',
+        },
       ],
       webhook: 'https://your-webhook.com/fireflies-callback',
-      client_reference_id: 'meeting-2024-03-21'
+      client_reference_id: 'meeting-2024-03-21',
     });
     return uploadResult;
   }
@@ -136,22 +142,22 @@ class FirefliesUsageExamples {
       privacies: ['team', 'participants'],
     });
 
-    console.log('Created new bite:', {
+    console.info('Created new bite:', {
       id: newBite.id,
       name: newBite.name,
-      status: newBite.status
+      status: newBite.status,
     });
 
     // Create a quick bite
     const quickBite = await this.fireflies.createBite({
       transcript_id: transcriptId,
       start_time: 300,
-      end_time: 360
+      end_time: 360,
     });
 
-    console.log('Created quick bite:', {
+    console.info('Created quick bite:', {
       id: quickBite.id,
-      status: quickBite.status
+      status: quickBite.status,
     });
 
     return { newBite, quickBite };
@@ -168,31 +174,27 @@ class FirefliesUsageExamples {
         {
           displayName: 'John Doe',
           email: 'john@example.com',
-          phoneNumber: '+1234567890'
+          phoneNumber: '+1234567890',
         },
         {
           displayName: 'Jane Smith',
-          email: 'jane@example.com'
-        }
-      ]
+          email: 'jane@example.com',
+        },
+      ],
     });
 
     // Protected meeting
     const protectedMeetingResult = await this.fireflies.addToLiveMeeting({
       meeting_link: 'https://zoom.us/j/your-meeting-id',
       meeting_password: 'meeting123',
-      duration: 60
+      duration: 60,
     });
 
     return { liveMeetingResult, protectedMeetingResult };
   }
 
   async getMultipleUserMeetingsExample() {
-    const apiKeys = [
-      'api-key-1',
-      'api-key-2',
-      'api-key-3'
-    ];
+    const apiKeys = ['api-key-1', 'api-key-2', 'api-key-3'];
 
     // Get meetings for multiple users with specific fields
     const meetings = await FirefliesSDK.getMeetingsForMultipleUsers(
@@ -204,16 +206,16 @@ class FirefliesUsageExamples {
         'date',
         'host_email',
         'organizer_email',
-        'summary { keywords action_items overview }'
+        'summary { keywords action_items overview }',
       ],
-      'json' // Output results to JSON files
+      'json', // Output results to JSON files
     );
 
     // Log results summary
     for (const [apiKey, result] of Object.entries(meetings)) {
-      console.log(`API Key ${apiKey.split('-')[0]}:`);
-      console.log(`- Meetings found: ${result.meetings.length}`);
-      console.log(`- Errors encountered: ${result.errors.length}`);
+      console.info(`API Key ${apiKey.split('-')[0]}:`);
+      console.info(`- Meetings found: ${result.meetings.length}`);
+      console.info(`- Errors encountered: ${result.errors.length}`);
     }
 
     return meetings;
@@ -221,12 +223,13 @@ class FirefliesUsageExamples {
 
   async findExternalParticipantQuestionsExample() {
     try {
-      const { externalParticipants, questions } = await this.fireflies.findExternalParticipantQuestions('@yourcompany.com');
+      const { externalParticipants, questions } =
+        await this.fireflies.findExternalParticipantQuestions('@yourcompany.com');
 
-      console.log('External Participants:', externalParticipants);
-      console.log('\nQuestions from External Participants:');
+      console.info('External Participants:', externalParticipants);
+      console.info('\nQuestions from External Participants:');
       questions.forEach((question, index) => {
-        console.log(`${index + 1}. ${question}`);
+        console.info(`${index + 1}. ${question}`);
       });
 
       return { externalParticipants, questions };
@@ -242,18 +245,17 @@ class FirefliesUsageExamples {
       let numHaveVideo = 0;
 
       // Log the video URLs
-      meetings.forEach(meeting => {
-        console.log(
-          `${meeting.title} (${meeting.id}) meeting ${meeting.video_url
-            ? `has video \n\t- ${meeting.video_url}`
-            : `doesn't have a video`
-          }\n`
+      meetings.forEach((meeting) => {
+        console.info(
+          `${meeting.title} (${meeting.id}) meeting ${
+            meeting.video_url ? `has video \n\t- ${meeting.video_url}` : `doesn't have a video`
+          }\n`,
         );
         if (meeting.video_url) numHaveVideo += 1;
       });
 
-      console.log(
-        `Found ${meetings.length} meetings to check for video. ${numHaveVideo} have a video`
+      console.info(
+        `Found ${meetings.length} meetings to check for video. ${numHaveVideo} have a video`,
       );
 
       return meetings;
@@ -271,17 +273,20 @@ class FirefliesUsageExamples {
       rateLimit: {
         maxRetries: 3,
         maxRetryWaitMs: 65_000,
-        onRateLimited: ({ attempt, waitMs }) => console.warn(`Rate limited, retry ${attempt} in ${waitMs} ms`)
-      }
+        onRateLimited: ({ attempt, waitMs }) =>
+          console.warn(`Rate limited, retry ${attempt} in ${waitMs} ms`),
+      },
     });
 
     try {
       await fireflies.getCurrentUser(['email']);
       // Limits per plan: https://docs.fireflies.ai/fundamentals/limits
-      console.log('Rate limit state:', fireflies.rateLimit);
+      console.info('Rate limit state:', fireflies.rateLimit);
     } catch (error) {
       if (error instanceof FirefliesRateLimitError) {
-        console.error(`Still rate limited after ${error.attempts} attempts; retry after ${error.retryAfter}s`);
+        console.error(
+          `Still rate limited after ${error.attempts} attempts; retry after ${error.retryAfter}s`,
+        );
       }
       throw error;
     }
@@ -291,16 +296,16 @@ class FirefliesUsageExamples {
     try {
       const summary = await this.fireflies.getTranscriptSummary(transcriptId);
 
-      console.log('Meeting Summary:');
-      console.log('Overview:', summary.overview);
-      console.log('\nKey Points:');
-      console.log('- Meeting Type:', summary.meeting_type);
-      console.log('- Topics Discussed:', summary.topics_discussed.join(', '));
-      console.log('\nAction Items:');
+      console.info('Meeting Summary:');
+      console.info('Overview:', summary.overview);
+      console.info('\nKey Points:');
+      console.info('- Meeting Type:', summary.meeting_type);
+      console.info('- Topics Discussed:', summary.topics_discussed.join(', '));
+      console.info('\nAction Items:');
       summary.action_items.forEach((item, index) => {
-        console.log(`${index + 1}. ${item}`);
+        console.info(`${index + 1}. ${item}`);
       });
-      console.log('\nKeywords:', summary.keywords.join(', '));
+      console.info('\nKeywords:', summary.keywords.join(', '));
 
       return summary;
     } catch (error) {
@@ -316,7 +321,7 @@ async function main() {
     const examples = new FirefliesUsageExamples('your-api-key');
 
     // const userFields = ["user_id", "email", "name", "num_transcripts"];
-    const meetingFields = ["privacy", "id"];
+    // const meetingFields = ["privacy", "id"];
 
     // Test individual methods
     // let resp = await examples.getCurrentUser(userFields);
@@ -325,31 +330,32 @@ async function main() {
     //   limit: 50,
     //   mine: true
     // }, meetingFields);
-    // console.log(resp);
+    // console.info(resp);
 
     // await examples.deleteTranscriptExample('transcript_id_to_delete');
     // await examples.userRoleManagementExample('target_user_id');
     // let resp = await examples.getBitesExamples();
-    // console.log(resp);
+    // console.info(resp);
 
     // let resp = await examples.getSpecificTranscriptBites('yGLC8RIcBaO');
 
     // await examples.getSpecificTranscriptBites('your_transcript_id');
 
     // await examples.getTeamBites();
-    let resp = await examples.uploadAudioExample('https://www.flatworldsolutions.com/transcription/samples/Monologue.mp3');
-    console.log(resp);
+    const resp = await examples.uploadAudioExample(
+      'https://www.flatworldsolutions.com/transcription/samples/Monologue.mp3',
+    );
+    console.info(resp);
 
     // await examples.createBiteExamples('your_transcript_id');
     // await examples.addToLiveMeetingExamples();
 
     // Example of getting meetings for multiple users
     await examples.getMultipleUserMeetingsExample();
-
   } catch (error) {
     console.error('Error:', error);
   }
 }
 
 // Run the examples
-main(); 
+main().catch((error: unknown) => console.error('Error:', error));

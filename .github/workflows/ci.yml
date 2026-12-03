@@ -11,20 +11,44 @@ permissions:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    # Public fork PRs must not run on organization self-hosted runners.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'gce-spot-arm-2' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          # npm ci runs dependency install scripts; nothing here pushes, so
-          # don't leave the token in .git/config for them to read.
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '26.13.1'
-          cache: npm
+          cache: pnpm
       # release.yml publishes every version merged to main with these notes
       - name: Release notes for this version
         run: .github/release-notes/check.sh
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm format:check
+      - run: pnpm build
+      - run: pnpm test
+
+  lint:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: gce-spot-arm-2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.13.1'
+          # Fork PRs can restore base-branch caches; never cache the private lint package here.
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - name: Install lint dependencies
+        working-directory: tools/lint
+        env:
+          PNPM_CONFIG_NPMRC_AUTH_FILE: .npmrc
+          GTP_TOKEN: ${{ secrets.GTP_TOKEN }}
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm lint

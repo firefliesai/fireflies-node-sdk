@@ -43,7 +43,7 @@ jobs:
       released: ${{ steps.state.outputs.released }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -101,36 +101,38 @@ jobs:
     needs: check
     # A merge with nothing to release skips the build and test entirely
     if: needs.check.outputs.eligible == 'true'
-    runs-on: ubuntu-latest
+    runs-on: gce-std-arm-2
     permissions:
       # Read-only checkout; no OIDC or package token here, so dependency
       # install and build scripts never run in a job that can publish
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      - uses: pnpm/action-setup@v6
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@v7
         with:
           node-version: '26.13.1'
+          cache: pnpm
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Build
-        run: npm run build
+        run: pnpm build
 
       - name: Test
-        run: npm test
+        run: pnpm test
 
       - name: Pack
-        run: npm pack
+        run: pnpm pack
 
       - name: Upload package tarball
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: package
           path: '*.tgz'
@@ -140,6 +142,7 @@ jobs:
     name: Publish to npm with provenance
     needs: [check, build]
     if: needs.check.outputs.published == 'false'
+    # npm trusted publishing requires a GitHub-hosted runner.
     runs-on: ubuntu-latest
     outputs:
       # true only when this run's npm publish ran; a concurrent run that
@@ -152,12 +155,12 @@ jobs:
       id-token: write
     steps:
       - name: Download package tarball
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@v8
         with:
           name: package
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@v7
         with:
           node-version: '26.13.1'
           registry-url: https://registry.npmjs.org
@@ -216,8 +219,7 @@ jobs:
       # Authenticates via npm trusted publishing (GitHub OIDC), no token
       # secret. --provenance makes the publish fail if the provenance
       # statement cannot be generated. --ignore-scripts because the tarball
-      # is already built, and because package.json's "publish" script would
-      # otherwise run as a lifecycle hook and publish again.
+      # is already built; do not run package lifecycle hooks in this job.
       - name: Publish
         id: publish
         if: steps.npm.outputs.skip != 'true'
@@ -274,12 +276,12 @@ jobs:
       packages: write
     steps:
       - name: Download package tarball
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@v8
         with:
           name: package
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@v7
         with:
           node-version: '26.13.1'
           registry-url: https://npm.pkg.github.com
@@ -348,7 +350,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 

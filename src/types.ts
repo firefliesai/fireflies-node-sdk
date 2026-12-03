@@ -1,4 +1,3 @@
-import { AxiosInstance } from 'axios';
 import type { RateLimitRetryOptions } from './rate-limit';
 
 export interface FirefliesConfig {
@@ -131,11 +130,11 @@ export interface TranscriptsQueryParams {
   keyword?: string;
   /** Where `keyword` searches: `title`, `sentences` or `all`. */
   scope?: TranscriptsQueryScope;
-  fromDate?: string;  // ISO 8601 format: YYYY-MM-DDTHH:mm.sssZ
-  toDate?: string;    // ISO 8601 format: YYYY-MM-DDTHH:mm.sssZ
-  date?: number;      // deprecated - milliseconds since epoch
-  limit?: number;     // max 50
-  skip?: number;      // max 5000
+  fromDate?: string; // ISO 8601 format: YYYY-MM-DDTHH:mm.sssZ
+  toDate?: string; // ISO 8601 format: YYYY-MM-DDTHH:mm.sssZ
+  date?: number; // deprecated - milliseconds since epoch
+  limit?: number; // max 50
+  skip?: number; // max 5000
   /** Meetings organized by any of these emails. */
   organizers?: string[];
   /** Meetings with any of these participants. */
@@ -203,13 +202,15 @@ export interface BitesQueryParams {
   mine?: boolean;
   transcript_id?: string;
   my_team?: boolean;
-  limit?: number;  // Maximum of 50
+  limit?: number; // Maximum of 50
   skip?: number;
 }
 
 export enum UserRole {
+  // oxlint-disable-next-line unused-imports/no-unused-vars -- Public enum member.
   ADMIN = 'admin',
-  USER = 'user'
+  // oxlint-disable-next-line unused-imports/no-unused-vars -- Public enum member.
+  USER = 'user',
 }
 
 export interface SetUserRoleResponse {
@@ -231,9 +232,9 @@ export interface AudioUploadAttendee {
 }
 
 export interface AudioUploadInput {
-  url: string;  // Must be HTTPS and publicly accessible
+  url: string; // Must be HTTPS and publicly accessible
   title?: string;
-  webhook?: string;  // HTTPS
+  webhook?: string; // HTTPS
   custom_language?: string;
   save_video?: boolean;
   attendees?: AudioUploadAttendee[];
@@ -255,8 +256,8 @@ export interface AudioUploadResponse {
 export interface CreateBiteInput {
   transcript_id: string;
   name?: string;
-  start_time: number;  // in seconds
-  end_time: number;    // in seconds
+  start_time: number; // in seconds
+  end_time: number; // in seconds
   media_type?: string; // 'video' or 'audio'
   privacies?: BitePrivacy[];
   summary?: string;
@@ -278,7 +279,7 @@ export interface AddToLiveMeetingInput {
   meeting_link: string;
   title?: string;
   meeting_password?: string;
-  duration?: number;  // in minutes, min: 15, max: 120, default: 60
+  duration?: number; // in minutes, min: 15, max: 120, default: 60
   language?: string;
   attendees?: LiveMeetingAttendee[];
 }
@@ -288,17 +289,17 @@ export interface AddToLiveMeetingResponse {
 }
 
 export interface TranscriptParams {
-  limit?: number;      // max 50
-  mine?: boolean;      // Get meetings where API key owner is organizer
-  fromDate?: string;   // ISO 8601 format: YYYY-MM-DDTHH:mm.sssZ
-  toDate?: string;     // ISO 8601 format: YYYY-MM-DDTHH:mm.sssZ
-  date?: number;       // milliseconds since epoch
+  limit?: number; // max 50
+  mine?: boolean; // Get meetings where API key owner is organizer
+  fromDate?: string; // ISO 8601 format: YYYY-MM-DDTHH:mm.sssZ
+  toDate?: string; // ISO 8601 format: YYYY-MM-DDTHH:mm.sssZ
+  date?: number; // milliseconds since epoch
   skip?: number;
   hostEmail?: string;
   organizerEmail?: string;
   participantEmail?: string;
   userId?: string;
-} 
+}
 // ---------------------------------------------------------------------------
 // Types for the rest of the public GraphQL API surface (docs.fireflies.ai).
 // Field names follow the GraphQL schema (snake_case), like the types above.
@@ -333,7 +334,11 @@ export type AskFredMessageStatus = 'processing' | 'completed' | 'failed';
 /** How a meeting is shared. */
 export type ShareMeetingType = 'email' | 'password-link';
 
-export type AuditEventCategory = 'MEETING_OPERATIONS' | 'TEAM_OPERATIONS' | 'USER_OPERATIONS' | 'AUTHENTICATION';
+export type AuditEventCategory =
+  | 'MEETING_OPERATIONS'
+  | 'TEAM_OPERATIONS'
+  | 'USER_OPERATIONS'
+  | 'AUTHENTICATION';
 
 /**
  * Audit action names (e.g. `MEETING_DELETED`, `TEAMMATE_ADDED`). The server owns the
@@ -587,6 +592,7 @@ export interface AnalyticsQueryParams {
 }
 
 /** Shape depends on the fields you select; see docs.fireflies.ai/schema/analytics. */
+// oxlint-disable-next-line typescript/no-explicit-any -- Preserve the published field-dependent result type.
 export type AnalyticsData = Record<string, any>;
 
 // --- audit events -------------------------------------------------------------
@@ -619,7 +625,12 @@ export interface AuditEvent {
   severity: string;
   status: string;
   message: string | null;
-  actor: { user_id: string | null; email: string | null; full_name: string | null; ip_address: string | null } | null;
+  actor: {
+    user_id: string | null;
+    email: string | null;
+    full_name: string | null;
+    ip_address: string | null;
+  } | null;
   resource: { type: string; id: string } | null;
   /** JSON-encoded. */
   metadata: string | null;
@@ -664,11 +675,11 @@ export interface RuleExecution {
 }
 
 export interface RuleExecutionsByMeetingPage {
-  meetings: Array<{
+  meetings: {
     meeting_id: string;
     meeting: { id: string; title: string | null; organizer_email: string | null } | null;
     executions: RuleExecution[];
-  }>;
+  }[];
   has_more: boolean;
   next_cursor: string | null;
 }
