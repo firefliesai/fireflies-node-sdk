@@ -11,8 +11,7 @@ permissions:
 
 jobs:
   build-and-test:
-    # Public fork PRs must not run on organization self-hosted runners.
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'gce-spot-arm-2' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,7 +32,7 @@ jobs:
 
   lint:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: gce-spot-arm-2
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
