@@ -31,7 +31,6 @@ jobs:
       - run: pnpm test
 
   lint:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,13 +40,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26.13.1'
-          # Fork PRs can restore base-branch caches; never cache the private lint package here.
-          package-manager-cache: false
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install lint dependencies
-        working-directory: tools/lint
-        env:
-          PNPM_CONFIG_NPMRC_AUTH_FILE: .npmrc
-          GTP_TOKEN: ${{ secrets.GTP_TOKEN }}
-        run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm lint

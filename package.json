@@ -43,7 +43,7 @@
     "build:cjs": "tsc -p tsconfig.cjs.json",
     "test": "vitest run",
     "typecheck": "tsrs --noEmit",
-    "lint": "node tools/lint/node_modules/oxlint/bin/oxlint -c tools/lint/oxlint.config.mjs --max-warnings 0",
+    "lint": "oxlint --max-warnings 0",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
@@ -52,7 +52,15 @@
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
+    "eslint-plugin-antfu": "3.3.1",
+    "eslint-plugin-command": "3.5.3",
+    "eslint-plugin-de-morgan": "2.3.0",
+    "eslint-plugin-perfectionist": "5.14.0",
+    "eslint-plugin-regexp": "3.3.3",
+    "eslint-plugin-unused-imports": "4.4.1",
     "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "tsrs": "7.1.0-beta.tsrs7",
     "typescript": "7.1.0-beta",
     "vitest": "5.1.2"

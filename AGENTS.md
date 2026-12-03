@@ -18,6 +18,7 @@ Use Node.js 26.13.1 to match the [CI workflow](.github/workflows/ci.yml). Run th
 ```sh
 .github/release-notes/check.sh
 pnpm install --frozen-lockfile
+pnpm lint
 pnpm typecheck
 pnpm format:check
 pnpm build
@@ -26,14 +27,7 @@ pnpm test
 
 The build emits ESM, CommonJS, and declaration files under `dist/`. Vitest tests do not need a Fireflies API key or a running service.
 
-Maintainers with GitHub Packages access can also run the shared lint checks:
-
-```sh
-(cd tools/lint && PNPM_CONFIG_NPMRC_AUTH_FILE=.npmrc pnpm install --frozen-lockfile --ignore-scripts)
-pnpm lint
-```
-
-Set `GTP_TOKEN` for the lint install only. Public installs and fork PR checks do not use the lint workspace.
+Installing dependencies and running checks, including lint, do not require credentials.
 
 ## Check changes to the public package
 

@@ -411,6 +411,7 @@ Check the [examples](./examples) directory for more usage examples.
 pnpm install --frozen-lockfile
 
 # Run checks
+pnpm lint
 pnpm typecheck
 pnpm format:check
 pnpm test
@@ -421,7 +422,7 @@ pnpm build
 
 ## Contributing
 
-The public development commands above do not need credentials. Maintainers can also run the [shared lint checks](AGENTS.md#run-the-pull-request-checks).
+The development commands above do not need credentials.
 
 1. Fork the repository
 2. Create your feature branch (`git checkout -b feature/amazing-feature`)
