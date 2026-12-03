@@ -194,8 +194,8 @@ export class MeetingsHelper {
   ): Promise<void> {
     if (outputType === 'json') {
       try {
-        // oxlint-disable-next-line typescript/no-require-imports -- Keep filesystem loading lazy and synchronous.
-        const fs = require('node:fs');
+        // oxlint-disable-next-line typescript/no-require-imports, unicorn/prefer-node-protocol -- Keep lazy loading compatible with Node 14.0.
+        const fs = require('fs');
         fs.writeFileSync(`RESULTS_${apiKey}.json`, JSON.stringify(result.meetings, null, 2));
         if (result.errors.length > 0) {
           fs.writeFileSync(`ERRORS_${apiKey}.json`, JSON.stringify(result.errors, null, 2));

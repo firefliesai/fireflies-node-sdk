@@ -212,8 +212,8 @@ class FirefliesUsageExamples {
     );
 
     // Log results summary
-    for (const [apiKey, result] of Object.entries(meetings)) {
-      console.info(`API Key ${apiKey.split('-')[0]}:`);
+    for (const [index, result] of Object.values(meetings).entries()) {
+      console.info(`API key #${index + 1}:`);
       console.info(`- Meetings found: ${result.meetings.length}`);
       console.info(`- Errors encountered: ${result.errors.length}`);
     }
