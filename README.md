@@ -5,9 +5,7 @@ A Node.js SDK for interacting with the Fireflies.ai GraphQL API. This SDK provid
 ## Installation
 
 ```bash
-npm install @firefliesai/fireflies-node-sdk
-# or
-yarn add @firefliesai/fireflies-node-sdk
+pnpm add @firefliesai/fireflies-node-sdk
 ```
 
 ## Quick Start

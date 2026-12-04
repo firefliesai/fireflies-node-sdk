@@ -28,6 +28,7 @@ pnpm test
 The build emits ESM, CommonJS, and declaration files under `dist/`. Vitest tests do not need a Fireflies API key or a running service.
 
 Installing dependencies and running checks, including lint, do not require credentials.
+Local installs in a Git checkout also set up Lefthook to lint and format staged JavaScript and TypeScript files.
 
 ## Check changes to the public package
 
