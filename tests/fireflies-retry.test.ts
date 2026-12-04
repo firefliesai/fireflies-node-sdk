@@ -1,4 +1,10 @@
-import axios, { AxiosAdapter, AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import axios, {
+  AxiosError,
+  type AxiosAdapter,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from 'axios';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FirefliesSDK } from '../src/fireflies';
 import { FirefliesRateLimitError } from '../src/rate-limit';
 
@@ -18,18 +24,18 @@ const NOW = 1_800_000_000_000;
  */
 function installTransport(script: ScriptedResponse[]) {
   const requests: InternalAxiosRequestConfig[] = [];
-  const adapter: AxiosAdapter = async config => {
+  const adapter: AxiosAdapter = async (config) => {
     requests.push(config);
     const step = script.shift();
     if (!step) throw new Error(`Unexpected request #${requests.length}`);
-    if (step.delayMs) await new Promise(resolve => setTimeout(resolve, step.delayMs));
+    if (step.delayMs) await new Promise((resolve) => setTimeout(resolve, step.delayMs));
     const response: AxiosResponse = {
       data: step.body,
       status: step.status,
       statusText: String(step.status),
       headers: step.headers ?? {},
       config,
-      request: {}
+      request: {},
     };
     if (step.status >= 400) {
       throw new AxiosError(
@@ -37,20 +43,20 @@ function installTransport(script: ScriptedResponse[]) {
         step.status >= 500 ? AxiosError.ERR_BAD_RESPONSE : AxiosError.ERR_BAD_REQUEST,
         config,
         {},
-        response
+        response,
       );
     }
     return response;
   };
   const realCreate = axios.create.bind(axios);
-  jest.spyOn(axios, 'create').mockImplementation(config => realCreate({ ...config, adapter }));
+  vi.spyOn(axios, 'create').mockImplementation((config) => realCreate({ ...config, adapter }));
   return requests;
 }
 
 const ok = (headers?: Record<string, string>): ScriptedResponse => ({
   status: 200,
   headers,
-  body: { data: { transcript: { id: 'abc', title: 'Standup' } } }
+  body: { data: { transcript: { id: 'abc', title: 'Standup' } } },
 });
 
 const tooManyBody = (retryAt: number) => ({
@@ -58,33 +64,33 @@ const tooManyBody = (retryAt: number) => ({
     {
       message: 'Too many requests. Please retry after Thu, 01 Jan 2027 00:00:00 GMT (UTC)',
       code: 'too_many_requests',
-      extensions: { code: 'too_many_requests', status: 429, metadata: { retryAfter: retryAt } }
-    }
+      extensions: { code: 'too_many_requests', status: 429, metadata: { retryAfter: retryAt } },
+    },
   ],
-  data: null
+  data: null,
 });
 
 /** Start the call, then let fake timers run `ms` so pending sleeps resolve. */
-async function settle<T>(promise: Promise<T>, ms: number): Promise<T> {
+async function settle<Result>(promise: Promise<Result>, ms: number): Promise<Result> {
   // Attach a handler first so a rejection is never "unhandled" while timers advance.
-  const guarded = promise.catch(error => ({ __rejected: error }));
-  await jest.advanceTimersByTimeAsync(ms);
+  const guarded = promise.catch((error) => ({ __rejected: error }));
+  await vi.advanceTimersByTimeAsync(ms);
   const outcome = await guarded;
   if (outcome && typeof outcome === 'object' && '__rejected' in (outcome as object)) {
     throw (outcome as { __rejected: unknown }).__rejected;
   }
-  return outcome as T;
+  return outcome as Result;
 }
 
 describe('FirefliesSDK rate-limit handling', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: NOW });
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.useFakeTimers({ now: NOW });
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('exposes the parsed X-RateLimit-* state of the last response', async () => {
@@ -95,8 +101,8 @@ describe('FirefliesSDK rate-limit handling', () => {
         'X-RateLimit-Reset': '3600',
         'X-RateLimit-Limit-api_burst': '30',
         'X-RateLimit-Remaining-api_burst': '29',
-        'X-RateLimit-Reset-api_burst': '60'
-      })
+        'X-RateLimit-Reset-api_burst': '60',
+      }),
     ]);
     const sdk = new FirefliesSDK({ apiKey: 'key' });
     expect(sdk.rateLimit).toBeNull();
@@ -104,8 +110,19 @@ describe('FirefliesSDK rate-limit handling', () => {
     const transcript = await sdk.getTranscript('abc', ['id', 'title']);
 
     expect(transcript).toEqual({ id: 'abc', title: 'Standup' });
-    expect(sdk.rateLimit).toMatchObject({ limit: 500, remaining: 499, reset: 3600, retryAfter: null, observedAt: NOW });
-    expect(sdk.rateLimit?.windows['api_burst']).toEqual({ name: 'api_burst', limit: 30, remaining: 29, reset: 60 });
+    expect(sdk.rateLimit).toMatchObject({
+      limit: 500,
+      remaining: 499,
+      reset: 3600,
+      retryAfter: null,
+      observedAt: NOW,
+    });
+    expect(sdk.rateLimit?.windows.api_burst).toEqual({
+      name: 'api_burst',
+      limit: 30,
+      remaining: 29,
+      reset: 60,
+    });
   });
 
   it('keeps the previous state when a response carries no headers', async () => {
@@ -120,8 +137,19 @@ describe('FirefliesSDK rate-limit handling', () => {
     // Request 1 is served first (4 left) but its response arrives last;
     // request 2 is served second (0 left) and arrives first.
     installTransport([
-      { ...ok({ 'x-ratelimit-remaining-api_burst': '4', 'x-ratelimit-reset-api_burst': '42', 'x-ratelimit-limit-api_burst': '30' }), delayMs: 50 },
-      ok({ 'x-ratelimit-remaining-api_burst': '0', 'x-ratelimit-reset-api_burst': '42', 'x-ratelimit-limit-api_burst': '30' })
+      {
+        ...ok({
+          'x-ratelimit-remaining-api_burst': '4',
+          'x-ratelimit-reset-api_burst': '42',
+          'x-ratelimit-limit-api_burst': '30',
+        }),
+        delayMs: 50,
+      },
+      ok({
+        'x-ratelimit-remaining-api_burst': '0',
+        'x-ratelimit-reset-api_burst': '42',
+        'x-ratelimit-limit-api_burst': '30',
+      }),
     ]);
     const sdk = new FirefliesSDK({ apiKey: 'key' });
 
@@ -129,7 +157,7 @@ describe('FirefliesSDK rate-limit handling', () => {
     const fast = sdk.getTranscript('b'); // ... and step 2 (0 left, arrives at once)
     await settle(Promise.all([fast, slow]), 100);
 
-    expect(sdk.rateLimit?.windows['api_burst'].remaining).toBe(0);
+    expect(sdk.rateLimit?.windows.api_burst.remaining).toBe(0);
   });
 
   it('waits for an exhausted suffixed window when a 429 carries neither Retry-After nor a retry timestamp', async () => {
@@ -137,14 +165,17 @@ describe('FirefliesSDK rate-limit handling', () => {
       {
         status: 429,
         headers: { 'x-ratelimit-remaining-api_burst': '0', 'x-ratelimit-reset-api_burst': '3' },
-        body: { errors: [{ message: 'Too many requests', extensions: { code: 'too_many_requests' } }], data: null }
+        body: {
+          errors: [{ message: 'Too many requests', extensions: { code: 'too_many_requests' } }],
+          data: null,
+        },
       },
-      ok()
+      ok(),
     ]);
     const sdk = new FirefliesSDK({ apiKey: 'key' });
 
     const pending = sdk.getTranscript('abc');
-    await jest.advanceTimersByTimeAsync(2_999);
+    await vi.advanceTimersByTimeAsync(2_999);
     expect(requests).toHaveLength(1);
 
     await expect(settle(pending, 1)).resolves.toEqual({ id: 'abc', title: 'Standup' });
@@ -159,37 +190,45 @@ describe('FirefliesSDK rate-limit handling', () => {
       {
         status: 200,
         headers: { 'x-ratelimit-remaining-api_burst': '0', 'x-ratelimit-reset-api_burst': '3' },
-        body: { errors: [{ message: 'Too many requests', extensions: { code: 'too_many_requests' } }], data: null }
+        body: {
+          errors: [{ message: 'Too many requests', extensions: { code: 'too_many_requests' } }],
+          data: null,
+        },
       },
-      ok()
+      ok(),
     ]);
     const sdk = new FirefliesSDK({ apiKey: 'key' });
     await sdk.getTranscript('first');
 
     const pending = sdk.getTranscript('abc');
-    await jest.advanceTimersByTimeAsync(2_999);
+    await vi.advanceTimersByTimeAsync(2_999);
     expect(requests).toHaveLength(2);
     await expect(settle(pending, 1)).resolves.toEqual({ id: 'abc', title: 'Standup' });
     expect(requests).toHaveLength(3);
     // The carried-over window is still visible on the client.
-    expect(sdk.rateLimit?.windows['call_join']?.remaining).toBe(0);
+    expect(sdk.rateLimit?.windows.call_join?.remaining).toBe(0);
   });
 
   it('waits Retry-After seconds on an HTTP 429 and then retries', async () => {
     const requests = installTransport([
       {
         status: 429,
-        headers: { 'Retry-After': '2', 'X-RateLimit-Limit': '30', 'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': '2' },
-        body: tooManyBody(NOW + 2_000)
+        headers: {
+          'Retry-After': '2',
+          'X-RateLimit-Limit': '30',
+          'X-RateLimit-Remaining': '0',
+          'X-RateLimit-Reset': '2',
+        },
+        body: tooManyBody(NOW + 2_000),
       },
-      ok({ 'x-ratelimit-remaining': '29' })
+      ok({ 'x-ratelimit-remaining': '29' }),
     ]);
-    const onRateLimited = jest.fn();
+    const onRateLimited = vi.fn();
     const sdk = new FirefliesSDK({ apiKey: 'key', rateLimit: { onRateLimited } });
 
     const pending = sdk.getTranscript('abc', ['id']);
     // Nothing is retried before the window reopens.
-    await jest.advanceTimersByTimeAsync(1_999);
+    await vi.advanceTimersByTimeAsync(1_999);
     expect(requests).toHaveLength(1);
 
     const transcript = await settle(pending, 1);
@@ -198,20 +237,21 @@ describe('FirefliesSDK rate-limit handling', () => {
     expect(requests).toHaveLength(2);
     expect(onRateLimited).toHaveBeenCalledTimes(1);
     expect(onRateLimited).toHaveBeenCalledWith(
-      expect.objectContaining({ attempt: 1, waitMs: 2_000, rateLimit: expect.objectContaining({ retryAfter: 2, remaining: 0 }) })
+      expect.objectContaining({
+        attempt: 1,
+        waitMs: 2_000,
+        rateLimit: expect.objectContaining({ retryAfter: 2, remaining: 0 }),
+      }),
     );
     expect(sdk.rateLimit?.remaining).toBe(29);
   });
 
   it('retries a too_many_requests GraphQL error on a 200 using metadata.retryAfter (epoch ms)', async () => {
-    const requests = installTransport([
-      { status: 200, body: tooManyBody(NOW + 1_500) },
-      ok()
-    ]);
+    const requests = installTransport([{ status: 200, body: tooManyBody(NOW + 1_500) }, ok()]);
     const sdk = new FirefliesSDK({ apiKey: 'key' });
 
     const pending = sdk.getTranscript('abc');
-    await jest.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(requests).toHaveLength(1);
 
     await expect(settle(pending, 500)).resolves.toEqual({ id: 'abc', title: 'Standup' });
@@ -222,7 +262,7 @@ describe('FirefliesSDK rate-limit handling', () => {
     const rejected = (): ScriptedResponse => ({
       status: 429,
       headers: { 'retry-after': '1' },
-      body: tooManyBody(NOW + 1_000)
+      body: tooManyBody(NOW + 1_000),
     });
     const requests = installTransport([rejected(), rejected(), rejected()]);
     const sdk = new FirefliesSDK({ apiKey: 'key', rateLimit: { maxRetries: 2 } });
@@ -248,7 +288,7 @@ describe('FirefliesSDK rate-limit handling', () => {
 
   it('does not wait longer than maxRetryWaitMs (an exhausted daily quota fails fast)', async () => {
     const requests = installTransport([
-      { status: 429, headers: { 'retry-after': '3600' }, body: tooManyBody(NOW + 3_600_000) }
+      { status: 429, headers: { 'retry-after': '3600' }, body: tooManyBody(NOW + 3_600_000) },
     ]);
     const sdk = new FirefliesSDK({ apiKey: 'key' });
 
@@ -266,10 +306,14 @@ describe('FirefliesSDK rate-limit handling', () => {
   });
 
   it('can be disabled with maxRetries: 0', async () => {
-    const requests = installTransport([{ status: 429, headers: { 'retry-after': '1' }, body: tooManyBody(NOW + 1_000) }]);
+    const requests = installTransport([
+      { status: 429, headers: { 'retry-after': '1' }, body: tooManyBody(NOW + 1_000) },
+    ]);
     const sdk = new FirefliesSDK({ apiKey: 'key', rateLimit: { maxRetries: 0 } });
 
-    await expect(settle(sdk.getTranscript('abc'), 10)).rejects.toBeInstanceOf(FirefliesRateLimitError);
+    await expect(settle(sdk.getTranscript('abc'), 10)).rejects.toBeInstanceOf(
+      FirefliesRateLimitError,
+    );
     expect(requests).toHaveLength(1);
   });
 
@@ -281,7 +325,13 @@ describe('FirefliesSDK rate-limit handling', () => {
 
   it('surfaces a non-rate-limit GraphQL error instead of returning undefined', async () => {
     installTransport([
-      { status: 200, body: { data: null, errors: [{ message: 'Object not found', extensions: { code: 'object_not_found' } }] } }
+      {
+        status: 200,
+        body: {
+          data: null,
+          errors: [{ message: 'Object not found', extensions: { code: 'object_not_found' } }],
+        },
+      },
     ]);
     const sdk = new FirefliesSDK({ apiKey: 'key' });
     await expect(sdk.getTranscript('abc')).rejects.toThrow('Fireflies API Error: Object not found');

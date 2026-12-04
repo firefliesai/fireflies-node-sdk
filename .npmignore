@@ -6,5 +6,4 @@ examples/
 .eslintrc
 .prettierrc
 tsconfig.json
-jestconfig.json
 *.log 

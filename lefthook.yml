@@ -1,0 +1,6 @@
+pre-commit:
+  commands:
+    lint-and-format:
+      glob: '*.{ts,cts,mts,js,cjs,mjs}'
+      run: pnpm exec oxlint --fix --max-warnings=0 {staged_files} && pnpm exec oxfmt {staged_files}
+      stage_fixed: true

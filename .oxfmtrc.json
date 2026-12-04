@@ -1,0 +1,8 @@
+{
+  "arrowParens": "always",
+  "printWidth": 100,
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "trailingComma": "all",
+  "ignorePatterns": ["dist/**", "**/pnpm-lock.yaml", ".github/release-notes/**"]
+}
