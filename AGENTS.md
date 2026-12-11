@@ -13,7 +13,7 @@ This package is a TypeScript client for the Fireflies GraphQL API. The [README](
 
 ## Run the pull request checks
 
-Use Node.js 26.13.1 to match the [CI workflow](.github/workflows/ci.yml). Run these commands from the repository root:
+Use Node.js 26.15.0 to match the [CI workflow](.github/workflows/ci.yml). Run these commands from the repository root:
 
 ```sh
 .github/release-notes/check.sh
@@ -28,7 +28,6 @@ pnpm test
 The build emits ESM, CommonJS, and declaration files under `dist/`. Vitest tests do not need a Fireflies API key or a running service.
 
 Installing dependencies and running checks, including lint, do not require credentials.
-Local installs in a Git checkout also set up Lefthook to lint and format staged JavaScript and TypeScript files.
 
 ## Check changes to the public package
 

@@ -101,7 +101,7 @@ jobs:
     needs: check
     # A merge with nothing to release skips the build and test entirely
     if: needs.check.outputs.eligible == 'true'
-    runs-on: gce-std-arm-2
+    runs-on: ubuntu-latest
     permissions:
       # Read-only checkout; no OIDC or package token here, so dependency
       # install and build scripts never run in a job that can publish
@@ -116,7 +116,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.0'
           cache: pnpm
 
       - name: Install dependencies
@@ -162,7 +162,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.0'
           registry-url: https://registry.npmjs.org
 
       # Trusted publishing (OIDC) requires npm >= 11.5; pinned exact version
@@ -283,7 +283,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.0'
           registry-url: https://npm.pkg.github.com
           scope: '@firefliesai'
 

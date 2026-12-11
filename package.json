@@ -38,9 +38,8 @@
     "access": "public"
   },
   "scripts": {
-    "prepare": "node -e \"const fs = require('fs'); if (!process.env.CI && fs.existsSync('.git') && fs.existsSync('node_modules/lefthook')) require('child_process').execSync('lefthook install', { stdio: 'inherit' })\"",
     "build": "pnpm run build:esm && pnpm run build:cjs",
-    "build:esm": "tsc",
+    "build:esm": "tsc -p tsconfig.esm.json",
     "build:cjs": "tsc -p tsconfig.cjs.json",
     "test": "vitest run",
     "typecheck": "tsrs --noEmit",
@@ -59,12 +58,11 @@
     "eslint-plugin-perfectionist": "5.14.0",
     "eslint-plugin-regexp": "3.3.3",
     "eslint-plugin-unused-imports": "4.4.1",
-    "lefthook": "2.1.10",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "tsrs": "7.1.0-beta.tsrs7",
-    "typescript": "7.1.0-beta",
+    "typescript": "^5.3.3",
     "vitest": "5.1.2"
   },
   "engines": {
