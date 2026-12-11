@@ -1,5 +1,5 @@
 import { FirefliesSDK } from 'fireflies-node-sdk';
 
-const fireflies = new FirefliesSDK({
-  apiKey: 'your_api_key'
-}); 
+const _fireflies = new FirefliesSDK({
+  apiKey: 'your_api_key',
+});

@@ -63,7 +63,7 @@ export interface RateLimitRetryOptions {
    */
   maxRetryWaitMs?: number;
   /** Called before every wait with the computed delay. Useful for logging. */
-  onRateLimited?: (info: RateLimitRetryInfo) => void;
+  onRateLimited?: (_info: RateLimitRetryInfo) => void;
 }
 
 export interface RateLimitRetryInfo {
@@ -109,9 +109,9 @@ export class FirefliesRateLimitError extends Error {
     const waitText =
       retryAfterSeconds === null ? 'retry later' : `retry after ${retryAfterSeconds} seconds`;
     super(
-      `Fireflies API Error: rate limit exceeded (${TOO_MANY_REQUESTS_CODE}); ${waitText}` +
-        (params.serverMessage ? `. ${params.serverMessage}` : '') +
-        '. See https://docs.fireflies.ai/fundamentals/limits'
+      `Fireflies API Error: rate limit exceeded (${TOO_MANY_REQUESTS_CODE}); ${waitText}${
+        params.serverMessage ? `. ${params.serverMessage}` : ''
+      }. See https://docs.fireflies.ai/fundamentals/limits`,
     );
     this.name = 'FirefliesRateLimitError';
     this.retryAfter = retryAfterSeconds;
@@ -148,7 +148,10 @@ const RATE_LIMIT_HEADER = /^x-ratelimit-(limit|remaining|reset)(?:-(.+))?$/;
  * Parse the `X-RateLimit-*` headers of a response. Returns `null` when the
  * response carried none of them (an older API, a proxy that stripped them, ...).
  */
-export function parseRateLimitHeaders(headers: HeadersLike, now: number = Date.now()): RateLimitState | null {
+export function parseRateLimitHeaders(
+  headers: HeadersLike,
+  now: number = Date.now(),
+): RateLimitState | null {
   const normalized = normalizeHeaders(headers);
   const windows: Record<string, RateLimitWindow> = {};
 
@@ -156,8 +159,13 @@ export function parseRateLimitHeaders(headers: HeadersLike, now: number = Date.n
     const match = RATE_LIMIT_HEADER.exec(name);
     if (!match) continue;
     const field = match[1] as 'limit' | 'remaining' | 'reset';
-    const windowName = match[2] ?? 'default';
-    const window = (windows[windowName] ??= { name: windowName, limit: null, remaining: null, reset: null });
+    const windowName = (match as (string | undefined)[])[2] ?? 'default';
+    const window = (windows[windowName] ??= {
+      name: windowName,
+      limit: null,
+      remaining: null,
+      reset: null,
+    });
     window[field] = parseIntegerHeader(normalized[name]);
   }
 
@@ -165,19 +173,22 @@ export function parseRateLimitHeaders(headers: HeadersLike, now: number = Date.n
 
   if (Object.keys(windows).length === 0 && retryAfter === null) return null;
 
-  const primary = windows['default'];
+  const primary = (windows as Partial<typeof windows>).default;
   return {
     limit: primary?.limit ?? null,
     remaining: primary?.remaining ?? null,
     reset: primary?.reset ?? null,
     retryAfter,
     windows,
-    observedAt: now
+    observedAt: now,
   };
 }
 
 /** `Retry-After` is either delay-seconds or an HTTP-date (RFC 9110 §10.2.3). Returns seconds. */
-export function parseRetryAfterHeader(value: string | undefined, now: number = Date.now()): number | null {
+export function parseRetryAfterHeader(
+  value: string | undefined,
+  now: number = Date.now(),
+): number | null {
   if (value === undefined) return null;
   const trimmed = value.trim();
   if (/^\d+$/.test(trimmed)) return Number.parseInt(trimmed, 10);
@@ -199,9 +210,12 @@ interface GraphQLErrorLike {
 /** Find the `too_many_requests` error in a GraphQL `errors` array, if any. */
 export function findTooManyRequestsError(errors: unknown): GraphQLErrorLike | null {
   if (!Array.isArray(errors)) return null;
-  for (const error of errors as GraphQLErrorLike[]) {
+  for (const error of errors as (GraphQLErrorLike | null | undefined)[]) {
     if (!error || typeof error !== 'object') continue;
-    if (error.extensions?.code === TOO_MANY_REQUESTS_CODE || error.code === TOO_MANY_REQUESTS_CODE) {
+    if (
+      error.extensions?.code === TOO_MANY_REQUESTS_CODE ||
+      error.code === TOO_MANY_REQUESTS_CODE
+    ) {
       return error;
     }
   }
@@ -219,28 +233,26 @@ export function findTooManyRequestsError(errors: unknown): GraphQLErrorLike | nu
 export function resolveRetryDelayMs(
   rateLimit: RateLimitState | null,
   error: GraphQLErrorLike | null,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): number {
   if (rateLimit?.retryAfter !== null && rateLimit?.retryAfter !== undefined) {
     return Math.max(0, rateLimit.retryAfter * 1000);
   }
   const retryAt = error?.extensions?.metadata?.retryAfter ?? error?.extensions?.retryAfter;
-  if (typeof retryAt === 'number' && Number.isFinite(retryAt)) {
-    return Math.max(0, retryAt - now);
-  }
+  if (typeof retryAt === 'number' && Number.isFinite(retryAt)) return Math.max(0, retryAt - now);
+
   if (rateLimit) {
     const elapsedMs = Math.max(0, now - rateLimit.observedAt);
     // A window with nothing left is the one we are waiting for, whatever its
     // suffix; if several are empty the latest reset is the binding one.
     const exhaustedResets = Object.values(rateLimit.windows)
-      .filter(window => window.remaining !== null && window.remaining <= 0 && window.reset !== null)
-      .map(window => (window.reset as number) * 1000);
-    if (exhaustedResets.length > 0) {
-      return Math.max(0, Math.max(...exhaustedResets) - elapsedMs);
-    }
-    if (rateLimit.reset !== null) {
-      return Math.max(0, rateLimit.reset * 1000 - elapsedMs);
-    }
+      .filter(
+        (window) => window.remaining !== null && window.remaining <= 0 && window.reset !== null,
+      )
+      .map((window) => (window.reset as number) * 1000);
+    if (exhaustedResets.length > 0) return Math.max(0, Math.max(...exhaustedResets) - elapsedMs);
+
+    if (rateLimit.reset !== null) return Math.max(0, rateLimit.reset * 1000 - elapsedMs);
   }
   return FALLBACK_RETRY_DELAY_MS;
 }
@@ -262,14 +274,17 @@ export function resolveRetryDelayMs(
  * the elapsed time, and dropped once that reset has passed — the quota it
  * described has refilled and its count is no longer known.
  */
-export function mergeRateLimitState(previous: RateLimitState | null, next: RateLimitState): RateLimitState {
+export function mergeRateLimitState(
+  previous: RateLimitState | null,
+  next: RateLimitState,
+): RateLimitState {
   if (!previous) return next;
   const elapsedSeconds = Math.max(0, (next.observedAt - previous.observedAt) / 1000);
   const windows: Record<string, RateLimitWindow> = { ...next.windows };
 
   for (const name of Object.keys(previous.windows)) {
     const before = previous.windows[name];
-    const current = windows[name];
+    const current = (windows as Partial<typeof windows>)[name];
 
     if (!current) {
       // Not in the new response: keep what we knew, aged, until it expires.
@@ -292,13 +307,13 @@ export function mergeRateLimitState(previous: RateLimitState | null, next: RateL
     }
   }
 
-  const primary = windows['default'];
+  const primary = (windows as Partial<typeof windows>).default;
   return {
     ...next,
     windows,
     limit: primary?.limit ?? next.limit,
     remaining: primary?.remaining ?? next.remaining,
-    reset: primary?.reset ?? next.reset
+    reset: primary?.reset ?? next.reset,
   };
 }
 
@@ -310,7 +325,11 @@ export function mergeRateLimitState(previous: RateLimitState | null, next: RateL
  * admitted, so the batch pacer ignores it. The retry path keeps every window:
  * a 429 from such an endpoint is still best waited out by its own reset.
  */
-export const GENERAL_RATE_LIMIT_WINDOWS: ReadonlySet<string> = new Set(['default', 'api', 'api_burst']);
+export const GENERAL_RATE_LIMIT_WINDOWS: ReadonlySet<string> = new Set([
+  'default',
+  'api',
+  'api_burst',
+]);
 
 export function isGeneralRateLimitWindow(name: string): boolean {
   return GENERAL_RATE_LIMIT_WINDOWS.has(name);
@@ -320,7 +339,10 @@ export function isGeneralRateLimitWindow(name: string): boolean {
  * The window with the fewest requests left, or `null` when no window reports
  * `remaining`. Pass `generalOnly` to skip endpoint-specific windows.
  */
-export function mostConstrainedWindow(state: RateLimitState | null, generalOnly = false): RateLimitWindow | null {
+export function mostConstrainedWindow(
+  state: RateLimitState | null,
+  generalOnly = false,
+): RateLimitWindow | null {
   if (!state) return null;
   let best: RateLimitWindow | null = null;
   for (const window of Object.values(state.windows)) {
@@ -395,16 +417,26 @@ export class RateLimitPacer {
    */
   next(state: RateLimitState | null, pending: number, now: number = Date.now()): PacerDecision {
     const batchCap = Math.min(this.concurrency, Math.max(0, pending));
-    if (pending <= 0) return { batchSize: 0, waitMs: 0, reason: 'ok', exhausted: false, resetSeconds: null };
+    if (pending <= 0) {
+      return { batchSize: 0, waitMs: 0, reason: 'ok', exhausted: false, resetSeconds: null };
+    }
 
     // Only the windows that meter these tasks can say whether the next batch
     // fits; by default a per-endpoint window (e.g. `call_join`) is ignored.
     const windows = state
-      ? Object.values(state.windows).filter(window => window.remaining !== null && this.windows.has(window.name))
+      ? Object.values(state.windows).filter(
+          (window) => window.remaining !== null && this.windows.has(window.name),
+        )
       : [];
     if (!state || windows.length === 0) {
       // No (general) headers: keep the old "N requests, then a fixed pause" schedule.
-      return { batchSize: batchCap, waitMs: this.fallbackDelayMs, reason: 'no-headers', exhausted: false, resetSeconds: null };
+      return {
+        batchSize: batchCap,
+        waitMs: this.fallbackDelayMs,
+        reason: 'no-headers',
+        exhausted: false,
+        resetSeconds: null,
+      };
     }
 
     // The headers were read some time ago; every window may have moved on since.
@@ -414,7 +446,7 @@ export class RateLimitPacer {
 
     // 1. Every empty window has to reopen before anything is sent: the wait is
     //    the latest of their resets (plus a small margin).
-    const empty = windows.filter(window => (window.remaining as number) <= 0);
+    const empty = windows.filter((window) => (window.remaining as number) <= 0);
     let waitMs = 0;
     let resetSeconds: number | null = null;
     if (empty.length > 0) {
@@ -442,12 +474,18 @@ export class RateLimitPacer {
       return { batchSize, waitMs, reason: 'window-empty', exhausted: false, resetSeconds };
     }
     const constrained = windows.reduce((least, window) =>
-      (window.remaining as number) < (least.remaining as number) ? window : least
+      (window.remaining as number) < (least.remaining as number) ? window : least,
     );
-    return { batchSize, waitMs: 0, reason: 'ok', exhausted: false, resetSeconds: resetOf(constrained) };
+    return {
+      batchSize,
+      waitMs: 0,
+      reason: 'ok',
+      exhausted: false,
+      resetSeconds: resetOf(constrained),
+    };
   }
 }
 
 export function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
