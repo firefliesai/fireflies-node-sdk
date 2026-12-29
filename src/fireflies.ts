@@ -271,9 +271,9 @@ export class FirefliesSDK {
   private async executeGraphQL<Result>(query: string, variables: object = {}): Promise<Result> {
     const { maxRetries, maxRetryWaitMs, onRateLimited } = this.retryOptions;
 
-    for (let attempt = 1; ; attempt++) {
-      let rateLimited: RateLimitedAttempt | null = null;
-
+    const getAttemptOutcome = async (): Promise<
+      { data: Result } | { rateLimited: RateLimitedAttempt } | { errorMessage: string }
+    > => {
       try {
         const response: AxiosResponse<GraphQLResponseBody<Result> | undefined> =
           await this.client.post('', {
@@ -286,16 +286,17 @@ export class FirefliesSDK {
 
         if (tooMany) {
           // The API can also report a rejection as a GraphQL error on a 200.
-          rateLimited = { state, error: tooMany, message: tooMany.message };
-        } else {
-          if (body && (body.data === undefined || body.data === null) && body.errors?.length) {
-            throw new Error(
-              `Fireflies API Error: ${body.errors[0]?.message || 'Unknown GraphQL error'}`,
-            );
-          }
-          // GraphQL responses always have a data property containing the actual response
-          return (body as GraphQLResponseBody<Result>).data as Result;
+          return { rateLimited: { state, error: tooMany, message: tooMany.message } };
         }
+
+        if (body && (body.data === undefined || body.data === null) && body.errors?.length) {
+          throw new Error(
+            `Fireflies API Error: ${body.errors[0]?.message || 'Unknown GraphQL error'}`,
+          );
+        }
+
+        // SAFETY: A successful GraphQL response is expected to carry the operation's data.
+        return { data: (body as GraphQLResponseBody<Result>).data as Result };
       } catch (error) {
         if (!axios.isAxiosError(error)) throw error;
 
@@ -303,14 +304,26 @@ export class FirefliesSDK {
         const body = error.response?.data as GraphQLResponseBody<Result> | undefined;
         const tooMany = findTooManyRequestsError(body?.errors);
         if (error.response?.status === 429 || tooMany) {
-          rateLimited = { state, error: tooMany, message: tooMany?.message ?? body?.message };
+          return {
+            rateLimited: { state, error: tooMany, message: tooMany?.message ?? body?.message },
+          };
         } else {
           // oxlint-disable-next-line no-console -- Preserve the SDK's existing error logging method.
           console.log(error.response?.data);
-          throw new Error(`Fireflies API Error: ${error.response?.data?.message || error.message}`);
+
+          return {
+            errorMessage: `Fireflies API Error: ${error.response?.data?.message || error.message}`,
+          };
         }
       }
+    };
 
+    const runAttempt = async (attempt: number): Promise<Result> => {
+      const outcome = await getAttemptOutcome();
+      if ('data' in outcome) return outcome.data;
+      if ('errorMessage' in outcome) throw new Error(outcome.errorMessage);
+
+      const { rateLimited } = outcome;
       const waitMs = resolveRetryDelayMs(rateLimited.state, rateLimited.error);
       // Never retry before the server's window reopens: retrying early extends the block.
       if (attempt > maxRetries || waitMs > maxRetryWaitMs) {
@@ -323,7 +336,10 @@ export class FirefliesSDK {
       }
       onRateLimited?.({ attempt, waitMs, rateLimit: rateLimited.state });
       await sleep(waitMs);
-    }
+      return runAttempt(attempt + 1);
+    };
+
+    return await runAttempt(1);
   }
 
   async getAIAppsOutputs(params: AIAppsQueryParams = {}, filter: string[]): Promise<AIAppOutput[]> {
