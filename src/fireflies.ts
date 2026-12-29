@@ -339,7 +339,7 @@ export class FirefliesSDK {
       return runAttempt(attempt + 1);
     };
 
-    return runAttempt(1);
+    return await runAttempt(1);
   }
 
   async getAIAppsOutputs(params: AIAppsQueryParams = {}, filter: string[]): Promise<AIAppOutput[]> {
